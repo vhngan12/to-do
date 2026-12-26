@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tổ Nhỏ – planner của hai đứa</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Cormorant+Garamond:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f5fa;--card:#fff;--ink:#342c46;--soft:#817a93;--line:#e9e4f0;--m:#dcebfa;--f:#fadfe8;--b:#e9e2f8;--mk:#7da7d4;--fk:#d98ca6;--bk:#a08fcb}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191622;--card:#231f30;--ink:#f1edf8;--soft:#a9a2bc;--line:#373149;--m:#26384f;--f:#4a2b3b;--b:#382f52}}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:600px;padding:24px 18px 110px;background:var(--bg);color:var(--ink);font:15px/1.5 'Be Vietnam Pro',sans-serif}
+h1,h2,h3{font-family:'Cormorant Garamond',serif;font-weight:600;line-height:1.2;margin:22px 0 10px}
+h1{font-size:24px;text-align:center;margin:0 0 18px}h2{font-size:27px}h3{font-size:21px;color:var(--soft)}
+small{color:var(--soft)}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:10px 12px;min-width:0}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--bk);outline-offset:2px}
+form{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0;padding:14px;background:var(--card);border-radius:24px;box-shadow:0 12px 32px -22px #5a4a8066}
+form input,form select{background:var(--bg);border-color:transparent}
+form input[name=title]{flex:1 1 100%}
+form label{display:flex;align-items:center;gap:6px;color:var(--soft)}
+form .on{flex:1 1 100%;background:var(--ink);color:var(--bg);border:0}
+.hero{padding:22px;border-radius:28px;background:linear-gradient(120deg,var(--m),var(--b),var(--f))}
+.hero h2{margin:0 0 14px;font-size:34px;text-transform:capitalize}
+.bar{display:grid;grid-template-columns:64px 1fr 36px;align-items:center;gap:10px;font-size:13px;margin-top:6px;overflow-wrap:anywhere}
+.bar div{height:6px;border-radius:9px;background:var(--card);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ink)}
+.item{display:flex;align-items:center;gap:10px;padding:13px 12px 13px 14px;border-radius:18px;margin:8px 0;background:var(--card);border-left:6px solid}
+.item.m{border-color:var(--mk);background:var(--m)}.item.f{border-color:var(--fk);background:var(--f)}.item.b{border-color:var(--bk);background:var(--b)}
+.item span{flex:1;overflow-wrap:anywhere}
+.item button{border:0;background:transparent;padding:4px 6px}
+.item [data-act=done]{width:28px;height:28px;padding:0;border-radius:50%;background:var(--card);border:1.5px solid var(--soft);flex:none}
+.done [data-act=done]{background:var(--ink)!important;color:var(--bg)}
+.done span{text-decoration:line-through;opacity:.5}
+.empty{text-align:center;color:var(--soft);padding:24px}
+.flt{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:99px;margin-bottom:16px}
+.flt button{flex:1;border:0;border-radius:99px}
+.m{background:var(--m)}.f{background:var(--f)}.b{background:var(--b)}
+.flt button:not([aria-pressed=true]){background:transparent;color:var(--soft)}
+.flt [aria-pressed=true]{font-weight:600}
+nav{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(92%,420px);display:flex;justify-content:space-between;padding:6px;background:var(--card);border-radius:99px;box-shadow:0 10px 30px -10px #2a1f4555}
+nav button{flex:1;border:0;border-radius:99px;padding:10px 4px;white-space:nowrap}
+nav button[aria-current=true]{background:var(--ink);color:var(--bg)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.cal button{padding:6px 0;min-height:54px;border:0}
+.cal .on{background:var(--b);outline:1.5px solid var(--bk)}
+.cal i{display:inline-block;width:6px;height:6px;border-radius:9px;margin:0 1px;background:var(--mk)}
+.cal i.f{background:var(--fk)}.cal i.b{background:var(--bk)}
+.row{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<h1>🐻 Tổ Nhỏ 🐰</h1>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const $=s=>document.querySelector(s);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let data=load('data',{}),pending=load('pending',{}),cfg=load('cfg',{url:'',code:''});
+let tab='today',sel=iso(new Date()),month=sel.slice(0,7),status='',stream,flt=load('flt','b');
+const show=t=>flt==='b'||who(t.who)===flt||who(t.who)==='b';
+
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function add(s,n){const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)}
+const nice=s=>new Date(s+'T12:00').toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'numeric'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const who=w=>['m','f','b'].includes(w)?w:'b';
+const name=w=>({m:data.names?.m||'Anh',f:data.names?.f||'Em',b:'Cả hai'})[w];
+const list=k=>Object.entries(data[k]||{}).map(([id,v])=>({...v,id}));
+const PRI=['🔥 Gấp, làm đầu ngày','📌 Không gấp nhưng bắt buộc','🌿 Không bắt buộc'];
+
+/* lưu và đồng bộ */
+function apply(path,v){const p=path.split('/'),k=p.pop();let o=data;for(const x of p)o=o[x]??={};v===null?delete o[k]:o[k]=v}
+function set(path,v){apply(path,v);pending[path]=v;save('data',data);save('pending',pending);render();sync()}
+const api=p=>cfg.url.replace(/\/+$/,'')+'/rooms/'+encodeURIComponent(cfg.code)+(p?'/'+p:'')+'.json';
+let busy=false;
+async function sync(){
+  if(!cfg.url||!cfg.code||busy)return;
+  busy=true;
+  try{
+    for(const [p,v] of Object.entries(pending)){
+      const r=await fetch(api(p),{method:v===null?'DELETE':'PUT',body:v===null?undefined:JSON.stringify(v)});
+      if(!r.ok)throw 0;
+      if(pending[p]===v)delete pending[p];
+      save('pending',pending);
+    }
+    const r=await fetch(api(''));if(!r.ok)throw 0;
+    data=await r.json()||{};
+    for(const p in pending)apply(p,pending[p]);
+    save('data',data);status='Đã đồng bộ 💞';
+  }catch{status='Chưa đồng bộ được, kiểm tra mạng hoặc cài đặt'}
+  busy=false;
+  if(!document.activeElement.matches('input,select'))render();
+}
+function listen(){
+  stream?.close();
+  if(!cfg.url||!cfg.code)return;
+  stream=new EventSource(api(''));
+  stream.addEventListener('put',sync);stream.addEventListener('patch',sync);
+}
+
+/* giao diện */
+function taskHTML(t){return `<div class="item ${who(t.who)} ${t.done?'done':''}">
+<button data-act="done" data-id="${esc(t.id)}" aria-label="Đổi trạng thái xong/chưa xong">${t.done?'✓':''}</button>
+<span>${esc(t.title)}<br><small>${esc(name(who(t.who)))}${t.time?' · ⏰ trước '+esc(t.time):''}${t.date<iso(new Date())&&!t.done?' · từ '+nice(t.date):''}</small></span>
+<button data-act="next" data-id="${esc(t.id)}" title="Chuyển qua hôm sau">⏭️</button>
+<button data-act="del" data-path="tasks/${esc(t.id)}" aria-label="Xoá">✕</button></div>`}
+function onDay(e,d){return e.yearly?e.date.slice(5)===d.slice(5)&&d>=e.date:e.date===d}
+function eventHTML(e,extra=''){return `<div class="item ${who(e.who)}"><span>💝 ${esc(e.title)} <small>${extra}</small></span>
+<button data-act="del" data-path="events/${esc(e.id)}" aria-label="Xoá">✕</button></div>`}
+const whoSelect=()=>`<select name="who" aria-label="Của ai"><option value="m">${esc(name('m'))}</option><option value="f">${esc(name('f'))}</option><option value="b">Cả hai</option></select>`;
+function taskForm(d){return `<form id="task"><input name="title" placeholder="Việc cần làm…" required maxlength="200">
+<input type="date" name="date" value="${d}" required><label>Trước <input type="time" name="time"></label>${whoSelect()}
+<select name="pri" aria-label="Mức độ">${PRI.map((p,i)=>`<option value="${i}" ${i==1?'selected':''}>${p}</option>`).join('')}</select>
+<button class="on">Thêm việc</button></form>`}
+function dayHTML(d,carry){
+  const ts=list('tasks').filter(t=>show(t)&&(t.date===d||(carry&&t.date<d&&!t.done)));
+  const ev=list('events').filter(e=>onDay(e,d)).map(e=>eventHTML(e)).join('');
+  return ev+(ts.length?PRI.map((p,i)=>{const g=ts.filter(t=>t.pri==i).sort((a,b)=>!!a.done-!!b.done||a.date.localeCompare(b.date)||(a.time||'99').localeCompare(b.time||'99'));return g.length?`<h3>${p}</h3>`+g.map(taskHTML).join(''):''}).join(''):'<p class="empty">Chưa có việc gì. Thêm việc ở trên, hoặc đi hẹn hò thôi 🧋</p>')
+}
+function hero(d){
+  return `<section class="hero"><h2>${nice(d)}</h2>${['m','f','b'].map(w=>{
+    const t=list('tasks').filter(x=>who(x.who)===w&&(x.date===d||(x.date<d&&!x.done))),n=t.filter(x=>x.done).length;
+    return t.length?`<div class="bar"><span>${esc(name(w))}</span><div><i style="width:${n/t.length*100}%"></i></div><span>${n}/${t.length}</span></div>`:''}).join('')||'Một ngày thảnh thơi cho hai đứa.'}</section>`;
+}
+function render(){
+  const today=iso(new Date());let h='';
+  if(tab==='today')h=`${hero(today)}${taskForm(today)}${dayHTML(today,true)}`;
+  if(tab==='week'){
+    const mon=add(sel,-((new Date(sel+'T12:00').getDay()+6)%7));
+    h=`<div class="row"><button data-act="week" data-n="-7">‹ Tuần trước</button><button data-act="week" data-n="7">Tuần sau ›</button></div>${taskForm(sel)}`+
+    [...Array(7)].map((_,i)=>{const d=add(mon,i);return `<h2>${d===today?'⭐ ':''}${nice(d)}</h2>${dayHTML(d)}`}).join('');
+  }
+  if(tab==='month'){
+    const first=month+'-01',pad=(new Date(first+'T12:00').getDay()+6)%7,[y,m]=month.split('-').map(Number);
+    h=`<div class="row"><button data-act="month" data-n="-1">‹</button><h2>Tháng ${m}/${y}</h2><button data-act="month" data-n="1">›</button></div><div class="cal">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<b>${x}</b>`).join('')}${'<span></span>'.repeat(pad)}`;
+    for(let i=1;i<=new Date(y,m,0).getDate();i++){
+      const d=month+'-'+String(i).padStart(2,'0');
+      const dots=[...new Set(list('tasks').filter(t=>show(t)&&t.date===d).map(t=>who(t.who)))].map(w=>`<i class="${w}"></i>`).join('');
+      h+=`<button data-act="pick" data-d="${d}" class="${d===sel?'on':''}">${i}<br>${list('events').some(e=>onDay(e,d))?'💝':''}${dots}</button>`;
+    }
+    h+=`</div><h2>${nice(sel)}</h2>${taskForm(sel)}${dayHTML(sel)}`;
+  }
+  if(tab==='events'){
+    const next=e=>{if(!e.yearly)return e.date;let y=+today.slice(0,4),d;do{d=y+++e.date.slice(4)}while(d<today||d<e.date);return d};
+    h=`<h2>Ngày trọng đại</h2><form id="event"><input name="title" placeholder="Kỷ niệm, sinh nhật…" required maxlength="200"><input type="date" name="date" required>${whoSelect()}<label><input type="checkbox" name="yearly"> Lặp hằng năm</label><button class="on">Thêm ngày</button></form>`+
+    list('events').map(e=>({...e,n:next(e)})).sort((a,b)=>(a.n<today)-(b.n<today)||a.n.localeCompare(b.n)).map(e=>{const k=Math.round((new Date(e.n)-new Date(today))/864e5);return eventHTML(e,`<br>${e.n.split('-').reverse().join('/')}, ${k>0?'còn '+k+' ngày':k<0?'đã qua':'hôm nay 🎉'}`)}).join('');
+  }
+  if(tab==='set')h=`<h2>Cài đặt</h2><form id="names"><input name="m" aria-label="Tên bạn nam" value="${esc(name('m'))}" maxlength="20"><input name="f" aria-label="Tên bạn nữ" value="${esc(name('f'))}" maxlength="20"><button class="on">Lưu tên</button></form>
+<h3>Đồng bộ hai máy</h3><form id="cfg"><input name="title" type="url" placeholder="Database URL của Firebase" value="${esc(cfg.url)}"><input name="code" placeholder="Mã phòng bí mật (từ 16 ký tự)" minlength="16" pattern="[A-Za-z0-9_\\-]+" value="${esc(cfg.code)}"><button class="on">Kết nối</button></form><p>${esc(status||'Chưa kết nối, dữ liệu chỉ nằm trên máy này.')}</p>`;
+  if(['today','week','month'].includes(tab))h=`<div class="flt">${[['m',name('m')],['f',name('f')],['b','Cả 2']].map(([k,l])=>`<button data-flt="${k}" class="${k}" aria-pressed="${k===flt}">${esc(l)}</button>`).join('')}</div>`+h;
+  $('#app').innerHTML=h;
+  $('#nav').innerHTML=[['today','Hôm nay'],['week','Tuần'],['month','Lịch'],['events','💝'],['set','⚙️']].map(([k,l])=>`<button data-tab="${k}" aria-current="${k===tab}">${l}</button>`).join('');
+}
+document.onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {tab:t,act,id,n,d,path}=b.dataset,task=data.tasks?.[id];
+  if(b.dataset.flt){flt=b.dataset.flt;save('flt',flt);render()}
+  if(t){tab=t;if(t==='week')sel=iso(new Date());render()}
+  if(act==='done')set('tasks/'+id,{...task,done:!task.done});
+  if(act==='next'){const now=iso(new Date());set('tasks/'+id,{...task,done:false,date:add(task.date>now?task.date:now,1)})}
+  if(act==='del'&&b.dataset.sure)set(path,null);
+  else if(act==='del'){b.dataset.sure=1;b.textContent='Xoá?'}
+  if(act==='week'){sel=add(sel,+n);render()}
+  if(act==='month'){const x=new Date(month+'-15T12:00');x.setMonth(x.getMonth()+ +n);month=iso(x).slice(0,7);sel=month+'-01';render()}
+  if(act==='pick'){sel=d;render()}
+};
+document.onsubmit=e=>{
+  e.preventDefault();
+  const f=e.target,v=Object.fromEntries(new FormData(f)),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  document.activeElement.blur();
+  if(f.id==='task')set('tasks/'+id,{title:v.title,date:v.date,time:v.time,who:v.who,pri:+v.pri,done:false});
+  if(f.id==='event')set('events/'+id,{title:v.title,date:v.date,who:v.who,yearly:!!v.yearly});
+  if(f.id==='names')set('names',{m:v.m,f:v.f});
+  if(f.id==='cfg'){cfg={url:v.title.trim(),code:v.code.trim()};save('cfg',cfg);
+    // đưa dữ liệu đã nhập trước đó lên phòng chung
+    for(const k of ['tasks','events'])for(const [i,o] of Object.entries(data[k]||{}))pending[k+'/'+i]=o;
+    status='Đang kết nối…';render();listen();sync()}
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();render()}});
+addEventListener('online',sync);
+render();listen();sync();
+</script>
+</body>
+</html>
